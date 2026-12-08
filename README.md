@@ -56,6 +56,25 @@ JARVIS_AI_MAX_DIFF_CHARS=12000
 The key is read only in route handlers. It is never sent to the browser, logged, or
 stored with a diff.
 
+## Use it from your phone
+
+Jarvis is a web app, not a native one: there is no app-store build and nothing to
+install on the phone. The responsive UI already works in a mobile browser. Two ways
+to open it:
+
+1. **Same Wi-Fi (no hosting).** Run `npm run dev` on your computer — it already binds
+   `0.0.0.0` — then find that machine's local address (`hostname -I` on Linux,
+   `ipconfig getifaddr en0` on macOS) and open `http://<that-address>:3000` on the
+   phone. Fixtures work with no key; a configured key enables the live AI pass.
+   If pages load unstyled, Next.js is rejecting the LAN host — start the server with
+   `JARVIS_ALLOWED_DEV_ORIGINS=<address>:3000 npm run dev`.
+2. **Hosted.** Deploy this Next.js app to any Node host and set the four variables
+   above there, then open the public URL on the phone. Use the browser's
+   Share → Add to Home Screen for an icon; that is a shortcut that opens in the
+   browser — there is no manifest, standalone mode or offline support yet.
+
+Keep `OPENAI_API_KEY` on the server. Never put it in a URL, a bookmark or client code.
+
 ## API
 
 All responses are `no-store`.
