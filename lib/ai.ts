@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import type { AiReview, AnalysisReport } from "./types";
 
 export interface AiSuccess {
@@ -110,10 +112,6 @@ function coerceReview(value: unknown, knownFiles: Set<string>): { review: AiRevi
   };
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export async function runAiReview(diff: string, report: AnalysisReport): Promise<AiResult> {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
@@ -206,8 +204,7 @@ export async function runAiReview(diff: string, report: AnalysisReport): Promise
         jsonMode = false;
         continue;
       }
-      if (retryable) continue;
-      return lastFailure;
+      if (!retryable) return lastFailure;
     }
 
     let payload: unknown;
