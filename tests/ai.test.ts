@@ -105,6 +105,45 @@ test("a provider that rejects response_format gets one retry without it", async 
   }
 });
 
+test("repeated callouts for one file collapse to the first note", async () => {
+  const restoreEnv = withEnv({
+    OPENAI_API_KEY: "test-key",
+    JARVIS_AI_BASE_URL: "https://provider.test/v1",
+  });
+  const fetchStub = stubFetch([
+    () =>
+      completion({
+        summary: "Expiry checks are wired into middleware.",
+        questions: [],
+        callouts: [
+          { file: "src/auth/session.ts", note: "Expiry verification was relaxed." },
+          { file: "src/auth/session.ts", note: "This duplicate must not appear." },
+          { file: "src/middleware.ts", note: "Rejects expired sessions now." },
+          { file: "src/auth/session.ts", note: "Third mention is also a duplicate." },
+        ],
+        confidence: "medium",
+      }),
+  ]);
+
+  try {
+    const fixture = sample("auth-session");
+    const result = await runAiReview(fixture.diff, analyzeDiff(fixture.diff));
+
+    assert.equal(fetchStub.calls(), 1);
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.deepEqual(
+      result.review.callouts.map((callout) => callout.file),
+      ["src/auth/session.ts", "src/middleware.ts"],
+    );
+    assert.equal(result.review.callouts[0].note, "Expiry verification was relaxed.");
+    assert.equal(result.droppedCallouts, 0, "duplicates are collapsed, not counted as invented");
+  } finally {
+    fetchStub.restore();
+    restoreEnv();
+  }
+});
+
 test("a second rejection after the fallback is reported, not retried forever", async () => {
   const restoreEnv = withEnv({
     OPENAI_API_KEY: "test-key",

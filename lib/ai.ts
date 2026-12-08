@@ -96,6 +96,7 @@ function coerceReview(value: unknown, knownFiles: Set<string>): { review: AiRevi
         dropped += 1;
         continue;
       }
+      if (callouts.some((callout) => callout.file === file)) continue;
       callouts.push({ file, note: note.slice(0, 400) });
       if (callouts.length >= 5) break;
     }
