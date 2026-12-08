@@ -144,19 +144,23 @@ export async function runAiReview(diff: string, report: AnalysisReport): Promise
     "</diff>",
   ].join("\n");
 
-  const body = JSON.stringify({
-    model,
-    temperature: 0.2,
-    max_tokens: 800,
-    response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: userPrompt },
-    ],
-  });
+  const requestBody = (jsonMode: boolean) =>
+    JSON.stringify({
+      model,
+      temperature: 0.2,
+      max_tokens: 800,
+      ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: userPrompt },
+      ],
+    });
 
   const knownFiles = new Set(report.files.map((file) => file.path));
   let lastFailure: AiFailure | null = null;
+  // Some OpenAI-compatible providers (and some open models) reject
+  // response_format; the prompt already asks for JSON, so drop it and retry.
+  let jsonMode = true;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (attempt > 0) await sleep(800);
@@ -169,7 +173,7 @@ export async function runAiReview(diff: string, report: AnalysisReport): Promise
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
-        body,
+        body: requestBody(jsonMode),
         signal: AbortSignal.timeout(TIMEOUT_MS),
         cache: "no-store",
       });
@@ -198,6 +202,10 @@ export async function runAiReview(diff: string, report: AnalysisReport): Promise
             ? "The model endpoint rejected the key. Check OPENAI_API_KEY on the server."
             : `The model endpoint returned ${response.status}${snippet ? `: ${snippet}` : ""}.`,
       };
+      if (response.status === 400 && jsonMode) {
+        jsonMode = false;
+        continue;
+      }
       if (retryable) continue;
       return lastFailure;
     }
