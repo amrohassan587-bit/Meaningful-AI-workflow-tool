@@ -58,22 +58,41 @@ stored with a diff.
 
 ## Use it from your phone
 
-Jarvis is a web app, not a native one: there is no app-store build and nothing to
-install on the phone. The responsive UI already works in a mobile browser. Two ways
-to open it:
+Jarvis is a web app, not a native one: there is no app-store build. The deployed
+site is a proper installable web app — manifest, icons and a service worker — so it
+opens full screen from a home-screen icon.
 
-1. **Same Wi-Fi (no hosting).** Run `npm run dev` on your computer — it already binds
-   `0.0.0.0` — then find that machine's local address (`hostname -I` on Linux,
-   `ipconfig getifaddr en0` on macOS) and open `http://<that-address>:3000` on the
-   phone. Fixtures work with no key; a configured key enables the live AI pass.
-   If pages load unstyled, Next.js is rejecting the LAN host — start the server with
-   `JARVIS_ALLOWED_DEV_ORIGINS=<address>:3000 npm run dev`.
-2. **Hosted.** Deploy this Next.js app to any Node host and set the four variables
-   above there, then open the public URL on the phone. Use the browser's
-   Share → Add to Home Screen for an icon; that is a shortcut that opens in the
-   browser — there is no manifest, standalone mode or offline support yet.
+**Hosted (works from anywhere):** <https://jarvis-pr-review-intelligence-vrdalb-preview.freebuff.site>
 
-Keep `OPENAI_API_KEY` on the server. Never put it in a URL, a bookmark or client code.
+- **iPhone/iPad:** open the URL in Safari, Share → Add to Home Screen.
+- **Android:** open it in Chrome, menu → Install app (or Add to Home screen).
+
+It then launches without browser chrome, using the dark theme and the Jarvis icon.
+There is deliberately no offline mode: the app needs the API, and the service worker
+caches nothing, so a deploy is visible on the next launch.
+
+The key lives in the host's server-side environment (here, the Sites secrets), never
+in the browser.
+
+**Same Wi-Fi (no hosting).** `npm run dev` binds `0.0.0.0`; open
+`http://<your-lan-address>:3000` on the phone (`hostname -I` on Linux,
+`ipconfig getifaddr en0` on macOS). If pages load unstyled, Next.js is rejecting the
+LAN host — start it with `JARVIS_ALLOWED_DEV_ORIGINS=<address>:3000 npm run dev`.
+
+## Gate a diff in CI
+
+`npm run review` runs the deterministic engine with no key, no network and no
+browser, and exits non-zero when the risk tier reaches a threshold:
+
+```bash
+git diff origin/main...HEAD > change.diff
+npm run review -- --fail-on high < change.diff   # exit 1 blocks the step
+npm run review -- --json < change.diff           # full report as JSON
+```
+
+Threshold tiers are `low`, `moderate`, `high` (default) and `critical`. Exit codes:
+`0` passed the gate, `1` threshold met, `2` unreadable or empty diff. This is the
+same rules engine the UI uses; the optional AI pass is not part of the CLI.
 
 ## API
 
@@ -118,12 +137,16 @@ its author's blind spots.
 ```
 app/page.tsx            review + evaluation UI
 app/api/*/route.ts      analyze, review, eval, health
-components/             ReportPanel, AiPanel, EvalPanel
+app/manifest.ts         web app manifest (installable on a phone)
+components/             ReportPanel, AiPanel, EvalPanel, Pwa
 lib/diff.ts             git/unified diff parser and file classification
 lib/analyze.ts          signals, scoring, checklist, test gaps
 lib/ai.ts               optional model call, validation, retries
+lib/cli.ts              gate threshold and text report for the CLI
 lib/samples.ts          fixtures (demo + evaluation)
 lib/eval.ts             fixture harness
+scripts/jarvis.ts       `npm run review` entry point
+public/sw.js            no-cache service worker (installability only)
 tests/                  node:test suite
 ```
 

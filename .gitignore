@@ -10,3 +10,7 @@ dist/
 npm-debug.log*
 
 .logs/
+.secrets/
+/freebuff-sites-build/
+/.open-next/
+/.wrangler/
